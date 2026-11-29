@@ -16,6 +16,8 @@ import ChatMarkdown from './ChatMarkdown';
 const EXCLUDED_PREFIXES = ['/design-playground', '/admin', '/seller', '/auth'];
 const FALLBACK_ROOM_IMAGE = '/images/rooms/room1.jpg';
 const AUTO_SCROLL_THRESHOLD_PX = 48;
+const COLD_START_NOTICE_DELAY_MS = 6000;
+const SLOW_COLD_START_NOTICE_DELAY_MS = 35000;
 
 const STARTER_PROMPTS = [
   'Carikan kos putri di Sleman budget maksimal 1,5 juta ada AC dan WiFi',
@@ -246,9 +248,22 @@ export default function KoseraChatWidget() {
   const isAutoScrollEnabledRef = useRef(true);
   const pendingDeltaRef = useRef('');
   const rafIdRef = useRef<number | null>(null);
+  const coldStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const slowColdStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionIdRef = useRef<string>('');
   const messagesRef = useRef<UiChatMessage[]>([]);
   messagesRef.current = messages;
+
+  const clearColdStartTimers = useCallback(() => {
+    if (coldStartTimerRef.current !== null) {
+      clearTimeout(coldStartTimerRef.current);
+      coldStartTimerRef.current = null;
+    }
+    if (slowColdStartTimerRef.current !== null) {
+      clearTimeout(slowColdStartTimerRef.current);
+      slowColdStartTimerRef.current = null;
+    }
+  }, []);
 
   const getClientSessionId = useCallback((): string => {
     if (sessionIdRef.current) return sessionIdRef.current;
@@ -411,11 +426,12 @@ export default function KoseraChatWidget() {
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
+      clearColdStartTimers();
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
       }
     };
-  }, []);
+  }, [clearColdStartTimers]);
 
   const flushPendingTokens = useCallback((assistantMsgId: string) => {
     rafIdRef.current = null;
@@ -442,6 +458,7 @@ export default function KoseraChatWidget() {
   );
 
   const handleStopStreaming = () => {
+    clearColdStartTimers();
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     if (rafIdRef.current !== null) {
@@ -497,6 +514,17 @@ export default function KoseraChatWidget() {
     setIsStreaming(true);
     setActiveStreamMsgId(assistantMsgId);
     setStatusText('Menghubungkan ke asisten AI Kosera...');
+    clearColdStartTimers();
+    coldStartTimerRef.current = setTimeout(() => {
+      setStatusText(
+        'Menyalakan server GPU AI (cold start ~30-90 detik)... Mohon tunggu sebentar.'
+      );
+    }, COLD_START_NOTICE_DELAY_MS);
+    slowColdStartTimerRef.current = setTimeout(() => {
+      setStatusText(
+        'Masih memuat model AI ke GPU... Hampir siap, terima kasih sudah menunggu.'
+      );
+    }, SLOW_COLD_START_NOTICE_DELAY_MS);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -521,6 +549,7 @@ export default function KoseraChatWidget() {
       });
 
       if (!response.ok) {
+        clearColdStartTimers();
         let errorMsg = 'Layanan AI Chat sedang tidak tersedia.';
         try {
           const errJson = (await response.json()) as { message?: string };
@@ -564,8 +593,12 @@ export default function KoseraChatWidget() {
           }
 
           if (evt.event === 'status' && typeof payload.message === 'string') {
+            if (payload.stage !== 'thinking') {
+              clearColdStartTimers();
+            }
             setStatusText(payload.message);
           } else if (evt.event === 'cards' && Array.isArray(payload.cards)) {
+            clearColdStartTimers();
             const incomingCards = payload.cards as ChatKosCard[];
             setMessages((prev) =>
               prev.map((m) => {
@@ -580,9 +613,11 @@ export default function KoseraChatWidget() {
               })
             );
           } else if (evt.event === 'token' && typeof payload.delta === 'string') {
+            clearColdStartTimers();
             setStatusText((prev) => (prev === null ? prev : null));
             queueTokenDelta(assistantMsgId, payload.delta);
           } else if (evt.event === 'done') {
+            clearColdStartTimers();
             if (rafIdRef.current !== null) {
               cancelAnimationFrame(rafIdRef.current);
               rafIdRef.current = null;
@@ -613,6 +648,7 @@ export default function KoseraChatWidget() {
               })
             );
           } else if (evt.event === 'error') {
+            clearColdStartTimers();
             if (rafIdRef.current !== null) {
               cancelAnimationFrame(rafIdRef.current);
               rafIdRef.current = null;
@@ -634,6 +670,7 @@ export default function KoseraChatWidget() {
         }
       }
     } catch (error) {
+      clearColdStartTimers();
       if ((error as Error)?.name === 'AbortError') {
         return;
       }
@@ -644,13 +681,14 @@ export default function KoseraChatWidget() {
             ? {
                 ...m,
                 content:
-                  'Tidak dapat terhubung ke layanan AI Chat. Pastikan server GPU Colab aktif dan URL tunnel sudah benar.',
+                  'Tidak dapat terhubung ke layanan AI Chat. Pastikan server GPU AI aktif dan konfigurasi URL sudah benar.',
                 error: true,
               }
             : m
         )
       );
     } finally {
+      clearColdStartTimers();
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;
@@ -674,6 +712,9 @@ export default function KoseraChatWidget() {
   const statusBadge = (() => {
     if (llmStatus === 'online') {
       return { dot: 'bg-emerald-500', label: 'AI Online' };
+    }
+    if (llmStatus === 'standby') {
+      return { dot: 'bg-emerald-500', label: 'AI Siap' };
     }
     if (llmStatus === 'checking') {
       return { dot: 'bg-amber-400', label: 'Memeriksa...' };
@@ -801,7 +842,7 @@ export default function KoseraChatWidget() {
 
             {statusText && (
               <div className="flex items-center gap-2 text-[11px] text-[var(--ink-secondary)] px-1">
-                <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] animate-pulse" />
+                <span className="w-2 h-2 shrink-0 rounded-full bg-[var(--accent-primary)] animate-pulse" />
                 <span>{statusText}</span>
               </div>
             )}

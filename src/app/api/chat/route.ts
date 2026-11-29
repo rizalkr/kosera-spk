@@ -22,7 +22,7 @@ import {
 } from '@/lib/ai/chat';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 120;
+export const maxDuration = 180;
 
 const MAX_TOOL_ROUNDS = 2;
 

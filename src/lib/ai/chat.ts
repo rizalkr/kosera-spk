@@ -185,6 +185,11 @@ export const getLLMModelName = (): string => {
   return (process.env.LLM_MODEL_NAME || 'kosera-qwen2.5-7b').trim();
 };
 
+export const shouldSkipLLMHealthProbe = (): boolean => {
+  const raw = (process.env.LLM_SKIP_HEALTH_PROBE || '').trim().toLowerCase();
+  return raw === '1' || raw === 'true' || raw === 'yes';
+};
+
 const buildLLMHeaders = (): Record<string, string> => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -559,6 +564,16 @@ export const checkLLMHealth = async (): Promise<LLMHealthResponse> => {
       model: null,
       adapter: null,
       device: null,
+      dtype: null,
+    };
+  }
+
+  if (shouldSkipLLMHealthProbe()) {
+    return {
+      status: 'standby',
+      model: getLLMModelName(),
+      adapter: getLLMProvider() === 'openai-compatible' ? 'merged' : null,
+      device: 'serverless',
       dtype: null,
     };
   }

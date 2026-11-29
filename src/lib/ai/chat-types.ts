@@ -44,7 +44,7 @@ export interface ChatKosCard {
 }
 
 export interface LLMHealthResponse {
-  status: 'online' | 'offline' | 'unconfigured';
+  status: 'online' | 'offline' | 'unconfigured' | 'standby';
   model: string | null;
   adapter: string | null;
   device: string | null;
