@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import { KoseraLogo } from '@/components/ui/KoseraLogo';
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -117,15 +118,8 @@ export default function Header() {
     >
       <div className="max-w-7xl mx-auto h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 relative">
         {/* Left: Brand Wordmark */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] shrink-0"
-        >
-          <span
-            aria-hidden="true"
-            className="w-2.5 h-2.5 rounded-[3px] bg-[var(--accent-primary)] inline-block"
-          />
-          <span>KOSERA</span>
+        <Link href="/" className="inline-flex items-center shrink-0">
+          <KoseraLogo size="lg" />
         </Link>
 
         {/* Center: Desktop Navigation */}

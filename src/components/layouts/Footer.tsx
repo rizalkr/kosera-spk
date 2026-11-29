@@ -1,19 +1,13 @@
 import Link from 'next/link';
+import { KoseraLogo } from '@/components/ui/KoseraLogo';
 
 export default function Footer() {
   return (
     <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-stone)] text-[var(--ink-secondary)] mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-1">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-lg font-bold tracking-[-0.03em] text-[var(--ink-primary)]"
-          >
-            <span
-              aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-[3px] bg-[var(--accent-primary)] inline-block"
-            />
-            <span>KOSERA</span>
+          <Link href="/" className="inline-flex items-center">
+            <KoseraLogo size="md" />
           </Link>
           <p className="text-xs text-[var(--ink-secondary)]">
             Platform pencarian dan pencocokan kos di Semarang.

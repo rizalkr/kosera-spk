@@ -9,6 +9,7 @@ import { showError, showSuccess } from '@/lib/sweetalert';
 import { registerSchema, type RegisterSchema } from '@/lib/validation/authSchemas';
 import { z } from 'zod';
 import clsx from 'clsx';
+import { KoseraLogo } from '@/components/ui/KoseraLogo';
 
 interface TextInputProps {
   id: string;
@@ -251,11 +252,8 @@ function RegisterPage() {
     <div className="min-h-[100dvh] bg-[var(--bg-canvas)] flex flex-col items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md space-y-5">
         <div className="flex items-center justify-between gap-4 px-1">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
-            <span className="text-base font-bold tracking-tight text-[var(--ink-primary)]">
-              KOSERA
-            </span>
+          <Link href="/" className="inline-flex items-center">
+            <KoseraLogo size="sm" />
           </Link>
           <Link
             href="/"
